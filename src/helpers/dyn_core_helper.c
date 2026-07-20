@@ -19,18 +19,24 @@ void	morecore_stat_nmorecore(int nu, t_glob *g);
 void	morecore_stat_nsbrk(long s, t_glob *g);
 int		try_split_or_coalesce(t_glob *g, int nu);
 
+/* Refill batch sizing: small bins (<= MORECORE_PAGES pages) are refilled
+   with a whole batch of blocks per system call instead of a single page,
+   so allocation-heavy phases don't turn into one mmap per block. Large
+   bins keep the one-block, page-rounded request. */
 void	compute_sbrk_amount_and_nblks(t_glob *g, int nu,
 			long *out_sbrk_amt, int *out_nblks)
 {
 	size_t	siz;
 	long	sbrk_amt;
 	int		nblks;
+	long	batch;
 	long	rem;
 
 	siz = (size_t)g->binsizes[(size_t)nu];
-	if (siz <= (size_t)g->pagesz)
+	batch = g->pagesz * MORECORE_PAGES;
+	if ((long)siz <= batch)
 	{
-		sbrk_amt = g->pagesz;
+		sbrk_amt = batch;
 		nblks = (int)(sbrk_amt / (long)siz);
 	}
 	else

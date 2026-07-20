@@ -47,6 +47,16 @@
 #  define MALLOC_ALIGNMENT 16
 # endif
 
+/* Pages requested per morecore refill of a small-bin freelist. One page per
+   refill (the old behaviour) means a 4 KB bin gets exactly ONE block per
+   mmap/sbrk round-trip: allocation-heavy phases (a shell parsing a large
+   script) degrade into tens of thousands of 4 KB mmap calls. Sixteen pages
+   (64 KB) batches the refill like mature allocators do; worst-case idle
+   cost is 64 KB of freelist per active small bin. */
+# ifndef MORECORE_PAGES
+#  define MORECORE_PAGES 16
+# endif
+
 /* Debug features -----------------------------------------------------------*/
 /* The 0xdf scramble of every alloc/free is hardening; it is gated in code by
  * `if (FT_HARDEN)` (see scramble_allocated_memory), so it runs only in the

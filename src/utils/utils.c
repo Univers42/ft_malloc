@@ -30,6 +30,8 @@ size_t	pages_round_up(size_t bytes)
 }
 
 /* allocate a new anonymous mapping of new_pages */
+/* Same hugepage advice as zone_allocate_memory: large re-mappings are
+   exactly the ones whose fault storm shows up as system time. */
 void	*alloc_new_mapping(size_t new_pages)
 {
 	void	*newptr;
@@ -38,5 +40,9 @@ void	*alloc_new_mapping(size_t new_pages)
 			MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 	if (newptr == MAP_FAILED)
 		return (MAP_FAILED);
+#ifdef MADV_HUGEPAGE
+	if (new_pages >= (size_t)(2 * 1024 * 1024))
+		madvise(newptr, new_pages, MADV_HUGEPAGE);
+#endif
 	return (newptr);
 }

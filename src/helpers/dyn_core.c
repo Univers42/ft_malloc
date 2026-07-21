@@ -38,6 +38,10 @@ int	try_mmap_for_morecore(int nu, long sbrk_amt, t_mhead **out_mp, t_glob *g)
 			MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 	if ((void *)mp == MAP_FAILED)
 		return (0);
+#ifdef MADV_HUGEPAGE
+	if ((size_t)sbrk_amt >= (size_t)(2 * 1024 * 1024))
+		madvise(mp, (size_t)sbrk_amt, MADV_HUGEPAGE);
+#endif
 	g->nextf[nu] = mp;
 	mp->s_minfo.mi_alloc = ISFREE;
 	mp->s_minfo.mi_index = (char)nu;

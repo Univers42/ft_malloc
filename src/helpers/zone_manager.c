@@ -20,6 +20,11 @@ void	init_zone_struct(t_zone *zone, void *mem,
 void	build_zone_free_list(t_zone *zone,
 			size_t block_size, size_t num_blocks);
 
+/* Big zones get transparent-hugepage advice: a multi-MB mapping touched
+   page by page costs one minor fault per 4KB, and the fault service time
+   (kernel page zeroing) dominated the shell's system time on large
+   parses. With 2MB pages the same region faults ~500x less. Harmless
+   no-op where THP is disabled or the macro is not exposed. */
 void	*zone_allocate_memory(size_t zone_size)
 {
 	void	*mem;
@@ -28,6 +33,10 @@ void	*zone_allocate_memory(size_t zone_size)
 			MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 	if (mem == MAP_FAILED)
 		return (NULL);
+#ifdef MADV_HUGEPAGE
+	if (zone_size >= (size_t)(2 * 1024 * 1024))
+		madvise(mem, zone_size, MADV_HUGEPAGE);
+#endif
 	return (mem);
 }
 

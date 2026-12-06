@@ -18,7 +18,7 @@ void	*algo_for_tiny_small(size_t size)
 {
 	void	*ptr;
 
-	ptr = sbrk(size);
+	ptr = ft_sbrk((intptr_t)size);
 	if (ptr == (void *)-1)
 		return (NULL);
 	return (ptr);
@@ -29,8 +29,8 @@ void	*algo_for_tiny_small(size_t size)
 {
 	void	*ptr;
 
-	ptr = mmap(NULL, size, PROT_READ | PROT_WRITE | MAP_PRIVATE,
-			MAP_ANONYMOUS, -1, 0);
+	ptr = mmap(NULL, size, PROT_READ | PROT_WRITE,
+			MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 	if (ptr == MAP_FAILED)
 		return (NULL);
 	return (ptr);

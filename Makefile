@@ -20,6 +20,18 @@ CFLAGS = -Wall -Wextra -Werror -fPIC -O3 -flto -pthread
 INCLUDES = -I./include
 LDFLAGS = -shared -flto -O3 -pthread
 
+# Darwin spells $ORIGIN as @loader_path, and its linker rejects an undefined
+# weak reference (full_audit.c's syscount_* hooks) unless told to leave it
+# to dyld.
+ifeq ($(shell uname -s),Darwin)
+RPATH        = -Wl,-rpath,@loader_path
+LEAK_LDFLAGS = -Wl,-U,_syscount_report -Wl,-U,_syscount_baseline \
+               -Wl,-U,_syscount_live_since_baseline
+else
+RPATH        = -Wl,-rpath,'$$ORIGIN'
+LEAK_LDFLAGS =
+endif
+
 # Directories
 SRC_DIR = src
 OBJ_DIR = obj
@@ -50,6 +62,7 @@ CORE_SRCS = $(CORE_DIR)/malloc.c \
             $(PRIVATE_DIR)/internals.c
 
 HELPERS_SRCS = $(HELPERS_DIR)/accessors.c \
+                $(HELPERS_DIR)/page_provider.c \
                 $(HELPERS_DIR)/lock.c \
                 $(HELPERS_DIR)/arena.c \
                 $(HELPERS_DIR)/tcache.c \
@@ -177,13 +190,13 @@ $(TESTBIN): $(TESTSRC) $(BINDIR)/$(NAME)
 	@if [ "$(MODE_MALLOC)" = "1" ]; then \
 		$(CC) $(CFLAGS) -DMODE_MALLOC=1 -I./include -o $(TESTBIN) $(TESTSRC); \
 	else \
-		$(CC) $(CFLAGS) -I./include -o $(TESTBIN) $(TESTSRC) -L$(BINDIR) -lft_malloc -Wl,-rpath,'$$ORIGIN'; \
+		$(CC) $(CFLAGS) -I./include -o $(TESTBIN) $(TESTSRC) -L$(BINDIR) -lft_malloc $(RPATH); \
 	fi
 
 $(MODE_FT_BIN): $(MODE_TEST_SRC) $(BINDIR)/$(NAME)
 	@mkdir -p $(BINDIR)
 	@echo "$(GREEN)Compiling mode test (ft) $(MODE_TEST_SRC) -> $(MODE_FT_BIN)...$(RESET)"
-	@$(CC) $(CFLAGS) -I./include -o $(MODE_FT_BIN) $(MODE_TEST_SRC) -L$(BINDIR) -lft_malloc -Wl,-rpath,'$$ORIGIN'
+	@$(CC) $(CFLAGS) -I./include -o $(MODE_FT_BIN) $(MODE_TEST_SRC) -L$(BINDIR) -lft_malloc $(RPATH)
 
 $(MODE_LIBC_BIN): $(MODE_TEST_SRC)
 	@mkdir -p $(BINDIR)
@@ -193,7 +206,7 @@ $(MODE_LIBC_BIN): $(MODE_TEST_SRC)
 $(COMP_TEST_BIN): $(COMP_TEST_SRC) $(BINDIR)/$(NAME)
 	@mkdir -p $(BINDIR)
 	@echo "$(GREEN)Compiling comprehensive test -> $(COMP_TEST_BIN)...$(RESET)"
-	@$(CC) $(CFLAGS) -I./include -o $(COMP_TEST_BIN) $(COMP_TEST_SRC) -L$(BINDIR) -lft_malloc -Wl,-rpath,'$$ORIGIN'
+	@$(CC) $(CFLAGS) -I./include -o $(COMP_TEST_BIN) $(COMP_TEST_SRC) -L$(BINDIR) -lft_malloc $(RPATH)
 
 # ---- Leak-audit lanes ------------------------------------------------------
 $(DBG_OBJ_DIR)/%.o: $(SRC_DIR)/%.c
@@ -213,13 +226,13 @@ $(SYSCOUNT): $(LEAK_DIR)/preload_syscalls.c
 $(LEAK_BIN): $(LEAK_SRC) $(BINDIR)/$(DBG_NAME)
 	@mkdir -p $(BINDIR)
 	@$(CC) $(LEAK_CFLAGS) $(INCLUDES) -o $@ $(LEAK_SRC) \
-		-L$(BINDIR) -lft_malloc_dbg -Wl,-rpath,'$$ORIGIN'
+		-L$(BINDIR) -lft_malloc_dbg $(RPATH) $(LEAK_LDFLAGS)
 	@echo "$(GREEN)✓ $@ (leak harness) created$(RESET)"
 
 $(ASAN_BIN): $(SRCS) $(LEAK_SRC)
 	@mkdir -p $(BINDIR)
 	@$(CC) $(LEAK_CFLAGS) -fsanitize=address,undefined $(INCLUDES) \
-		-o $@ $(SRCS) $(LEAK_SRC)
+		-o $@ $(SRCS) $(LEAK_SRC) $(LEAK_LDFLAGS)
 	@echo "$(GREEN)✓ $@ (ASan/UBSan harness) created$(RESET)"
 
 debug: $(BINDIR)/$(DBG_NAME)
@@ -266,7 +279,7 @@ MT_BIN = $(BINDIR)/mt_stress
 $(MT_BIN): tests/mt/mt_stress.c $(BINDIR)/$(NAME)
 	@mkdir -p $(BINDIR)
 	@$(CC) -O2 -pthread $(INCLUDES) -o $@ tests/mt/mt_stress.c \
-		-L$(BINDIR) -lft_malloc -Wl,-rpath,'$$ORIGIN'
+		-L$(BINDIR) -lft_malloc $(RPATH)
 	@echo "$(GREEN)✓ $@ created$(RESET)"
 
 mt-stress: $(MT_BIN)
@@ -285,7 +298,6 @@ GNL_LIBC     = $(BINDIR)/bench_gnl_libc
 GNL_MT_FT    = $(BINDIR)/bench_gnl_mt_ft
 GNL_MT_LIBC  = $(BINDIR)/bench_gnl_mt_libc
 GNL_CFLAGS   = -O2 $(INCLUDES) -Itests
-RPATH        = -Wl,-rpath,'$$ORIGIN'
 
 # get_next_line.c carries its own main(); rename it out so the bench main wins.
 $(GNL_FT): $(GNL_BENCH) $(GNL_SRC) $(BINDIR)/$(NAME)

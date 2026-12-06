@@ -51,7 +51,7 @@ int	pagealign(void)
 		return (-1);
 	if (init_pagesize(g) == -1)
 		return (-1);
-	g->memtop = (char *)sbrk(0);
+	g->memtop = (char *)ft_sbrk(0);
 	compute_pagebucket(g);
 	return (0);
 }

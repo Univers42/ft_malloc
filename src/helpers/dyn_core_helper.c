@@ -60,7 +60,7 @@ int	handle_sbrk(long sbrk_amt, t_mhead **out_mp, int *inout_nblks)
 	t_mhead	*mp;
 
 	g = get_glob(GLOB_NONE, NULL);
-	sret = sbrk(sbrk_amt);
+	sret = ft_sbrk(sbrk_amt);
 	if (sret == (void *)-1)
 		return (0);
 	mp = (t_mhead *)sret;

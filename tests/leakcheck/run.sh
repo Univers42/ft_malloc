@@ -18,9 +18,19 @@ RST='\033[0m'
 
 overall=0
 
+# Darwin has no LD_PRELOAD: dyld takes DYLD_INSERT_LIBRARIES, and the
+# interposer registers itself through __DATA,__interpose.
+with_preload() {
+	if [ "$(uname -s)" = Darwin ]; then
+		DYLD_LIBRARY_PATH="$BIN" DYLD_INSERT_LIBRARIES="$PRELOAD" "$@"
+	else
+		LD_LIBRARY_PATH="$BIN" LD_PRELOAD="$PRELOAD" "$@"
+	fi
+}
+
 lane12() {
 	printf "%b\n" "${BOLD}### Lane 1+2: syscall interposer + call-site leak map ###${RST}"
-	LD_LIBRARY_PATH="$BIN" LD_PRELOAD="$PRELOAD" "$HARNESS"
+	with_preload "$HARNESS"
 	rc=$?
 	[ $rc -eq 0 ] || overall=1
 	return $rc
@@ -50,7 +60,7 @@ valgrind_lane() {
 
 demo() {
 	printf "%b\n" "${BOLD}### DEMO: call-site leak map catching a real leak ###${RST}"
-	LD_LIBRARY_PATH="$BIN" LD_PRELOAD="$PRELOAD" "$HARNESS" --leak-demo \
+	with_preload "$HARNESS" --leak-demo \
 		>/tmp/ftmalloc_demo.out 2>&1 || true
 	sed -n '/DEMO: intentional leak/,$p' /tmp/ftmalloc_demo.out
 }

@@ -57,6 +57,7 @@ uint64_t	binsize(int x);
 uint64_t	maxalloc_size(void);
 void		lesscore(int nu);
 void		morecore(int nu);
+void		*ft_sbrk(intptr_t increment);
 
 void		malloc_block_signals(sigset_t *setp, sigset_t *osetp);
 void		malloc_unblock_signals(sigset_t *setp, sigset_t *osetp);

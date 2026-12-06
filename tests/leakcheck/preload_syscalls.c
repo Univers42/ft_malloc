@@ -26,6 +26,21 @@
 
 #define MAXREG 16384
 
+/* dyld ignores a same-named symbol in an inserted library under the default
+ * two-level namespace, so on Darwin the wrappers get their own names and are
+ * registered in __DATA,__interpose. Inside this image `mmap` still means the
+ * real one, which is what resolve() hands back. */
+#ifdef __APPLE__
+# define WRAP(name) syscount_##name
+# define INTERPOSE(repl, orig) \
+	__attribute__((used)) static const struct { const void *r; \
+	const void *o; } g_interpose_##orig \
+	__attribute__((section("__DATA,__interpose"))) = { \
+	(const void *)&repl, (const void *)&orig }
+#else
+# define WRAP(name) name
+#endif
+
 typedef struct s_region
 {
 	void	*addr;
@@ -47,8 +62,20 @@ static int				g_guard;
 
 static void	*(*real_mmap)(void *, size_t, int, int, int, off_t);
 static int	(*real_munmap)(void *, size_t);
+#ifndef __APPLE__
 static void	*(*real_mremap)(void *, size_t, size_t, int, ...);
 static void	*(*real_sbrk)(intptr_t);
+#endif
+
+#ifdef __APPLE__
+
+static void	resolve(void)
+{
+	real_mmap = mmap;
+	real_munmap = munmap;
+}
+
+#else
 
 static void	resolve(void)
 {
@@ -61,6 +88,8 @@ static void	resolve(void)
 	if (!real_sbrk)
 		real_sbrk = dlsym(RTLD_NEXT, "sbrk");
 }
+
+#endif
 
 /* ---- raw, malloc-free output helpers -------------------------------------- */
 static void	put(const char *s)
@@ -220,7 +249,7 @@ static void	syscount_atexit(void)
 }
 
 /* ---- the wrappers --------------------------------------------------------- */
-void	*mmap(void *a, size_t len, int prot, int flags, int fd, off_t off)
+void	*WRAP(mmap)(void *a, size_t len, int prot, int flags, int fd, off_t off)
 {
 	void	*r;
 
@@ -237,7 +266,7 @@ void	*mmap(void *a, size_t len, int prot, int flags, int fd, off_t off)
 	return (r);
 }
 
-int	munmap(void *a, size_t len)
+int	WRAP(munmap)(void *a, size_t len)
 {
 	resolve();
 	if (!g_guard)
@@ -249,6 +278,16 @@ int	munmap(void *a, size_t len)
 	}
 	return (real_munmap(a, len));
 }
+
+#ifdef __APPLE__
+INTERPOSE(syscount_mmap, mmap);
+INTERPOSE(syscount_munmap, munmap);
+#endif
+
+/* Darwin has no mremap, and its sbrk is the deprecated int-taking stub that
+ * ft_malloc no longer calls there (see page_provider.c), so only mmap/munmap
+ * are interposed on it. */
+#ifdef __linux__
 
 void	*mremap(void *old, size_t osz, size_t nsz, int flags, ...)
 {
@@ -282,3 +321,5 @@ void	*sbrk(intptr_t inc)
 	}
 	return (real_sbrk(inc));
 }
+
+#endif

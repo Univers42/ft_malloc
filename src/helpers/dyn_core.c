@@ -74,7 +74,7 @@ void	lesscore(int nu)
 	siz = (long)g->binsizes[(size_t)nu];
 	if (siz <= 0)
 		return ;
-	if (sbrk(-siz) == (void *)-1)
+	if (ft_sbrk(-siz) == (void *)-1)
 		return ;
 	g->memtop -= siz;
 	compute_stats_core(g, nu, STAT_LESS_CORE, (size_t)siz);

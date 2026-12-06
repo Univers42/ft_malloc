@@ -33,7 +33,7 @@ int	perform_sbrk_and_update_memtop(long sbrk_needed,
 		*out_curbrk = NULL;
 		return (0);
 	}
-	sret = sbrk(sbrk_needed);
+	sret = ft_sbrk(sbrk_needed);
 	if (sret == (void *)-1)
 		return (-1);
 	*out_curbrk = (char *)sret;
